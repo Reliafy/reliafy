@@ -8,7 +8,7 @@ import Card from "./ui/Card.jsx";
 export default class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { error: null };
+    this.state = { error: null, ref: null };
   }
 
   static getDerivedStateFromError(error) {
@@ -16,7 +16,7 @@ export default class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
-    reportError(error?.message, `${error?.stack || ""}\n${info?.componentStack || ""}`);
+    this.setState({ ref: reportError(error?.message, `${error?.stack || ""}\n${info?.componentStack || ""}`) });
   }
 
   render() {
@@ -31,6 +31,7 @@ export default class ErrorBoundary extends Component {
             The page hit an unexpected error. It's been reported — reloading
             usually fixes it, and your saved work is safe on the server.
           </p>
+          {this.state.ref && <p className="text-muted">Reference {this.state.ref}</p>}
           <div style={{ display: "flex", gap: "0.6rem" }}>
             <button onClick={() => window.location.reload()}>Reload</button>
             <button

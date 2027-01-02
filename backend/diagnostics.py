@@ -26,6 +26,8 @@ import shutil
 import sys
 import zipfile
 from datetime import datetime, timedelta, timezone
+
+from backend.log_summary import Summary
 from backend.optional import left_out
 
 README = """Reliafy diagnostic bundle
@@ -37,12 +39,15 @@ file is yours to read through before you pass it on.
 What's inside (and only this):
 
   README.txt     this file
+  summary.txt    start here: the errors, failed requests and calculations in
+                 the logs, counted
   versions.json  the app's version and the versions of its libraries, Python
                  and the operating system
   status.json    status reported by installed add-ons (e.g. the licence: who
                  it's issued to and when it ends; never a key)
-  settings.json  the names of the settings this install uses, with every
-                 password, key, token and connection string masked
+  settings.json  the names of the settings this install uses. A value is
+                 shown only when it's a switch, a number or one of the app's
+                 own words; anything else says just that it's set
   health.json    database reachable or not, free disk, memory, CPU count and
                  instruction level (e.g. x86-64-v3)
   jobs.json      how many background jobs are in each state (counts only)
@@ -50,10 +55,13 @@ What's inside (and only this):
                  written and redacted again here: times, levels, route
                  templates (never the filled address), status codes,
                  durations, error types, error codes and ids, tracebacks as
-                 file, line and function. Users appear only as opaque ids.
+                 file, line and function. A calculation's line says what it was
+                 like: the model type, rough sizes (100-999 rows) and yes/no
+                 facts (some still running). LOG_FACTS=false leaves those out.
+                 Users appear only as opaque ids.
 
 What's never inside: your datasets, models, diagrams or reports, their names,
-column names or any number from them; file contents; request bodies or query
+column names or any value from them; file contents; request bodies or query
 strings; email addresses; passwords, keys or tokens.
 """
 
@@ -66,12 +74,16 @@ _SETTING_PREFIXES = (
 )
 
 
-def _mask(name: str, value: str) -> str:
-    if _SECRETISH.search(name):
-        return "[set]" if value else "[empty]"
-    from backend.structured_log import scrub
+# A value is shown only when it's a switch, a number or one of the app's own
+# words: anything else (an organisation's name, an address, a path) is theirs.
+_PLAIN_VALUE = re.compile(r"(?i)^(true|false|yes|no|on|off|auto|\d{1,9}(\.\d{1,4})?|json|plain|local|firebase|"
+                          r"debug|info|warning|error|critical|mongo|neo4j|sqlite|memory)$")
 
-    return scrub(value)[:200]
+
+def _mask(name: str, value: str) -> str:
+    if not value:
+        return "[empty]"
+    return value if _PLAIN_VALUE.match(value) and not _SECRETISH.search(name) else "[set]"
 
 
 def settings() -> dict:
@@ -169,6 +181,18 @@ def status() -> dict:
         return {"error": type(exc).__name__}
 
 
+def _without_package_text(rec: dict) -> dict:
+    """A line written by an earlier version may hold a package's own text, or
+    an error message: both are left out now."""
+    from backend.structured_log import PACKAGE_MESSAGE
+
+    if not str(rec.get("logger") or "").startswith(("backend", "reliafy")):
+        rec = {**rec, "event": PACKAGE_MESSAGE}
+    if not str(rec.get("error_type") or "").startswith("reliafy_"):
+        rec = {k: v for k, v in rec.items() if k != "error_message"}
+    return rec
+
+
 def _log_lines(days: int):
     """The redacted log lines written in the last ``days`` days (re-redacted)."""
     from backend import structured_log
@@ -190,7 +214,7 @@ def _log_lines(days: int):
                     except ValueError:
                         continue
                     if when >= since:
-                        yield json.dumps(structured_log.redact(rec), separators=(",", ":"), ensure_ascii=False)
+                        yield structured_log.redact(_without_package_text(rec))
         except OSError:
             continue
 
@@ -205,7 +229,12 @@ def build(days: int = 7, db=None) -> bytes:
         for name, data in (("versions.json", versions()), ("status.json", status()),
                            ("settings.json", settings()), ("health.json", health(db)), ("jobs.json", jobs(db))):
             z.writestr(name, json.dumps(data, indent=2, default=str))
-        z.writestr("logs/reliafy.log.jsonl", "\n".join(_log_lines(days)) + "\n")
+        summary = Summary()
+        with z.open("logs/reliafy.log.jsonl", "w") as fh:
+            for line in _log_lines(days):
+                summary.add(line)
+                fh.write((json.dumps(line, separators=(",", ":"), ensure_ascii=False) + "\n").encode())
+        z.writestr("summary.txt", summary.text())
     return buf.getvalue()
 
 

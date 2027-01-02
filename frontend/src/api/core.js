@@ -1,7 +1,7 @@
 import { LOCAL_AUTH, loadAuth } from "../firebase.js";
 import { csrfHeaders } from "../localAuth.js";
 import { BUILD_HEADER, noteServerBuild } from "../buildCheck.js";
-import { trackEvent } from "../telemetry.js";
+import { noteFailedRequest, trackEvent } from "../telemetry.js";
 import { mappingFields } from "../lifeData.js";
 import { saveBlob } from "../download.js";
 import { forgetRecord } from "../recentOpened.js";
@@ -123,12 +123,21 @@ async function publicRequest(url, opts = {}) {
   return readJson(noted(await fetch(url, opts)));
 }
 
+// A server fault's message with a reference to find its log lines by: the
+// error's own when the message has one, else the request's id.
+function withReference(res, text) {
+  const id = res.status >= 500 ? res.headers?.get("X-Request-Id") : null;
+  if (!id) return text;
+  noteFailedRequest(id);
+  return typeof text !== "string" || /\breference\b/i.test(text) ? text : `${text} (Reference ${id})`;
+}
+
 async function readJson(res) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(
-      data.detail || (res.status === 401 ? "Not authenticated" : `Request failed (${res.status})`)
-    );
+    const err = new Error(withReference(
+      res, data.detail || (res.status === 401 ? "Not authenticated" : `Request failed (${res.status})`)
+    ));
     err.status = res.status;
     if (data.code) err.code = data.code;
     err.data = data;
@@ -370,7 +379,7 @@ async function downloadFile(url, fallbackName, opts = {}, fetcher = authedFetch)
   const res = await fetcher(url, opts);
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    const err = new Error(data.detail || `Download failed (${res.status})`);
+    const err = new Error(withReference(res, data.detail || `Download failed (${res.status})`));
     err.status = res.status;
     throw err;
   }

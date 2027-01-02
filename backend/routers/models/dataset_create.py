@@ -8,7 +8,7 @@ import logging
 
 from fastapi import Body, Depends, File, Form, UploadFile
 from fastapi.responses import JSONResponse
-from backend import config
+from backend import config, log_facts
 from backend.db import get_session
 from backend.http_limits import read_upload
 from backend.fitting import FitError
@@ -69,6 +69,13 @@ def list_datasets_brief(session, ctx: AccessCtx) -> dict:
     ]}
 
 
+def _upload_facts(ctx, file, *_args) -> dict:
+    """An upload's kind and size, for the logs (never its name)."""
+    return {"file": (file.filename or "").rpartition(".")[2].lower(),
+            "kilobytes": (file.size or 0) // 1024 if file.size is not None else None}
+
+
+@log_facts.logged("upload", _upload_facts)
 def _table_from_upload(ctx: AccessCtx, file: UploadFile, no_header: bool | None, sheet: str | None,
                        header_row: str | None):
     """An uploaded table as CSV bytes: ``(contents, header_guess, hint)``, or

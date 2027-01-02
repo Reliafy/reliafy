@@ -7,6 +7,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
+from backend import log_facts
 from backend.services import model_units, rbd_one_shot
 from repyability.utils.wrappers import conditional_survival
 from backend.warn_capture import collect_warnings
@@ -33,6 +34,7 @@ from backend.services.rbd_analysis.build import ONE_SHOT_MTTF_NOTE, _build_rbd, 
 from backend.optional import left_out
 
 
+@log_facts.logged("diagram", log_facts.graph_facts)
 def analyze(
     graph: dict,
     resolve_subsystem: Optional[Callable[[str], dict]] = None,

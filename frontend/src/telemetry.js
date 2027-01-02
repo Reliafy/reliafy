@@ -20,12 +20,30 @@ function post(url, payload) {
   }
 }
 
+const REF_LETTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; // as the server's (structured_log.py)
+function newRef() {
+  const picks = crypto.getRandomValues(new Uint8Array(5));
+  return `E-${Array.from(picks, (n) => REF_LETTERS[n % REF_LETTERS.length]).join("")}`;
+}
+
+// The id of the last request the server failed (its X-Request-Id), sent with a
+// crash: the two are often the same problem.
+let failedRequest = "";
+export function noteFailedRequest(id) {
+  failedRequest = String(id || "");
+}
+
+// Report an error; the reference its log line carries, to show the person.
 export function reportError(message, stack) {
+  const ref = newRef();
   post("/api/client-error", {
     message: String(message || "").slice(0, 1000),
     stack: String(stack || "").slice(0, 4000),
     path: window.location.pathname,
+    ref,
+    request_id: failedRequest,
   });
+  return ref;
 }
 
 // Campaign attribution: capture utm_* once per browser session so every

@@ -38,12 +38,13 @@ from urllib.parse import urlsplit, urlunsplit
 from fastapi import Body, FastAPI
 from fastapi.responses import JSONResponse
 
-from backend import config
+from backend import config, structured_log
 from backend.services import compute_core
 from backend.services.rbd_analysis import AnalysisError, _repyability_version
 from backend.errors import client_message
 
-logging.basicConfig(level=logging.INFO)
+if not structured_log.configure():
+    logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("reliafy.compute")
 
 app = FastAPI(title="Reliafy compute", version="0.1.0", docs_url=None, redoc_url=None)
@@ -78,7 +79,8 @@ def _pool():
             # threaded uvicorn process).
             ctx = multiprocessing.get_context("forkserver")
             ctx.set_forkserver_preload(["backend.services.compute_core"])
-            _executor = ProcessPoolExecutor(max_workers=config.COMPUTE_WORKERS, mp_context=ctx)
+            _executor = ProcessPoolExecutor(max_workers=config.COMPUTE_WORKERS, mp_context=ctx,
+                                            initializer=structured_log.configure)
         return _executor
 
 
@@ -188,6 +190,11 @@ def _surpyval_version():
 
 def run_job(job_id: str, kind: str, request: dict, callback_url: str) -> bool:
     """Run one job and report it. Returns whether the final callback landed."""
+    with structured_log.for_job(job_id):
+        return _run_job(job_id, kind, request, callback_url)
+
+
+def _run_job(job_id: str, kind: str, request: dict, callback_url: str) -> bool:
     started = _now()
     # Best effort: lets the app show "Running…". A lost one doesn't matter.
     # The web app answers 409 when the user cancelled the job while it was
@@ -204,8 +211,9 @@ def run_job(job_id: str, kind: str, request: dict, callback_url: str) -> bool:
     except compute_core.InvalidRequest as exc:
         status, error = "failed", f"Invalid calculation request: {client_message(exc)}"
     except Exception:  # noqa: BLE001 - deterministic: retrying won't help
-        logger.exception("Job %s (%s) failed", job_id, kind)
-        status, error = "failed", GENERIC_FAILURE
+        ref = structured_log.new_error_id()
+        logger.exception("Job %s (%s) failed (ref %s)", job_id, kind, ref, extra={"error_id": ref})
+        status, error = "failed", f"{GENERIC_FAILURE} (Reference {ref}.)"
     payload = {
         "job_id": job_id,
         "status": status,

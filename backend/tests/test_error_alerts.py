@@ -40,7 +40,7 @@ def test_a_real_crash_alerts_with_type_and_location(clean_state):
     assert push_service.alert_error("fit", _raise(IndexError("list index out of range"))) is True
     (title, body), _ = clean_state[0]
     assert "Reliafy error" in title and "fit" in title
-    assert "IndexError" in body and "list index out of range" in body
+    assert "IndexError" in body and "list index out of range" not in body  # its text can quote data
     assert "test_error_alerts.py:" in body      # where it happened
 
 
@@ -122,5 +122,5 @@ def test_no_secret_or_upload_data_in_the_alert(clean_state):
     exc = _raise(ValueError("bad value in column 'serial_number'"))
     push_service.alert_error("models", exc, "Failed to save model")
     (title, body), _ = clean_state[0]
-    assert "tok" not in body and "usr" not in body
+    assert "tok" not in body and "usr" not in body and "serial_number" not in body
     assert len(body) < 500          # a summary, not a traceback dump

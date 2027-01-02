@@ -17,6 +17,14 @@ import os
 import re
 from pathlib import Path
 
+from backend import structured_log
+
+# JSON lines with no data in them (LOG_FORMAT=json: the default on a self-hosted
+# install and on the live site); otherwise plain text. Set up before the rest is
+# imported, so an error while it loads is logged too.
+if not structured_log.configure():
+    logging.basicConfig(level=logging.INFO)
+
 from fastapi import Body, Depends, FastAPI, File, Form, HTTPException, Query, UploadFile, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -120,13 +128,6 @@ from backend.services import content_gate
 from backend.services import access as access_service
 from backend.services import datasets as datasets_service
 from backend.errors import client_message
-
-from backend import structured_log  # noqa: E402
-
-# JSON lines with no data in them (LOG_FORMAT=json, the self-hosted default);
-# otherwise plain text as before.
-if not structured_log.configure():
-    logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
@@ -163,7 +164,12 @@ from backend.mcp_server import mcp_http_app  # noqa: E402
 async def _lifespan(_app: FastAPI):
     """Startup, plus the MCP server's Streamable HTTP session manager, whose
     task group must run for the app's lifetime (see backend/mcp_server.py)."""
-    _startup()
+    try:
+        _startup()
+    except Exception:
+        # Logged here: the server's own report of it is text, which the logs leave out.
+        logger.exception("The app couldn't start")
+        raise
     async with mcp_http_app.lifespan():
         yield
 

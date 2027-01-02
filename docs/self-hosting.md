@@ -48,15 +48,26 @@ user ("reference E-7F3K2") and the traceback as file, line and function.
 
 Logs never hold your data: a log call's arguments aren't written (only its
 message template), exception messages aren't written (they often quote data),
-and every line passes a redaction step last that keeps only known fields and
-removes email addresses, long numbers, tokens and secrets. This applies at
-every level, DEBUG included.
+nor is any text a package logged (only where it came from), and every line
+passes a redaction step last that keeps only known fields and removes email
+addresses, long numbers, tokens and secrets. This applies at every level, DEBUG
+included.
+
+A fit, a diagram's analysis, a background calculation and an upload each write
+a line saying what it was like: the model type, sizes as ranges (`100-999`
+rows), facts that apply (some units still running) and how it ended. Never a name
+or a value. `LOG_FACTS=false` turns these lines off.
+
+When something fails, the message a person sees carries a reference
+(`E-7F3K2`, or the request's id): search the logs for it. A background
+calculation's lines share a `job` id with the request that started it, and a
+crash in the browser is logged with its script, line and function.
 
 ## Diagnostic bundle
 
 `python -m backend.diagnostics [--days 7] [--out file.zip]`, or **Download
-diagnostics** on the Organisation page, writes one zip: the redacted logs, the
-versions, the settings with every secret masked, health checks (database,
+logs** on the Organisation page, writes one zip: a summary of the errors
+(`summary.txt`, start there), the redacted logs, the versions, the settings with every secret masked, health checks (database,
 disk, memory, CPU level) and job counts. Its `README.txt` lists exactly what's
 inside. Nothing is ever sent anywhere: read it, then pass it on if you want
 help.
