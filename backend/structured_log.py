@@ -12,11 +12,20 @@ with ``LOG_FILE`` set, in a rotating file. A line carries only:
 * for an error: the exception type, a stable error code, the error id the user
   was shown, and the traceback as file, line and function only.
 
+* for a calculation: what it was like, never what was in it
+  (:mod:`backend.log_facts`: "a Weibull fit of 100-999 rows, some censored");
+* for a crash in the browser: the error's type, its script, line and function.
+
 What a line never carries: a log call's arguments (only its message template
-is written: the templates are code, the arguments are often data), exception
-messages (they often quote data: ``ValueError: x contains 3.2``) unless the
-exception's class is on :data:`SAFE_MESSAGE_ERRORS`, locals, request bodies or
-query strings, file contents, or any field not on :data:`ALLOWED_KEYS`.
+is written: the templates are code, the arguments are often data), any text a
+package logged (it may have put data in it: only where it was logged from),
+exception messages (they often quote data: ``ValueError: x contains 3.2``, our
+own refusals included) unless the exception says its text is safe
+(``log_safe_message``), locals, request bodies or query strings, file contents,
+or any field not on :data:`ALLOWED_KEYS`.
+
+On Cloud Run each line also has ``severity`` and ``message`` (the same event
+and frames as text), which the alerts there read.
 
 :func:`redact` is the last step before anything is written, at every level
 (DEBUG included): it drops every key not on the allow-list and scrubs what's
@@ -26,6 +35,7 @@ a secret.
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import hashlib
 import json
@@ -37,6 +47,7 @@ import secrets
 import sys
 import time
 import traceback
+import warnings
 from datetime import datetime, timezone
 from typing import Any
 
@@ -47,21 +58,14 @@ ALLOWED_KEYS = frozenset({
     "ts", "level", "logger", "event", "version", "surpyval", "repyability", "performance_pack",
     "request_id", "route", "method", "status", "duration_ms", "user",
     "error_type", "error_code", "error_id", "error_message", "traceback", "caused_by",
-    "where", "count",
+    "where", "count", "at", "job", "step", "result", "facts", "failed_request",
 })
 #: Keys whose value is a number (everything else is a string or a list of frames).
 _NUMERIC_KEYS = frozenset({"status", "duration_ms", "count"})
 _FRAME_KEYS = ("file", "line", "function")
 
-#: Exception classes whose message is ours and never quotes data; any other
-#: exception is logged by type and error code only.
-SAFE_MESSAGE_ERRORS = frozenset({
-    "starlette.exceptions.HTTPException", "fastapi.exceptions.HTTPException",
-    "pymongo.errors.ServerSelectionTimeoutError", "pymongo.errors.AutoReconnect",
-    "pymongo.errors.NetworkTimeout", "TimeoutError", "MemoryError", "RecursionError",
-    "builtins.TimeoutError", "builtins.MemoryError", "builtins.RecursionError",
-    "concurrent.futures._base.TimeoutError", "asyncio.exceptions.TimeoutError",
-})
+#: What stands in for the text of a message a package logged.
+PACKAGE_MESSAGE = "message from a package (text left out)"
 
 _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _TOKENISH = re.compile(
@@ -91,6 +95,10 @@ _SHAPED = {
     "error_code": re.compile(r"^X[0-9A-F]{6}$"),
     "level": re.compile(r"^[A-Z]{3,8}$"),
     "method": re.compile(r"^[A-Z]{3,7}$"),
+    "job": re.compile(r"^j_[0-9a-f]{12}$"),
+    "failed_request": re.compile(r"^[0-9a-f]{12}$"),
+    "step": re.compile(r"^[a-z_]{1,24}$"),
+    "result": re.compile(r"^(done|failed)$"),
 }
 
 
@@ -119,6 +127,9 @@ def _clean_frame(frame) -> dict | None:
     out["line"] = line if isinstance(line, int) and not isinstance(line, bool) else 0
     fn = frame.get("function")
     out["function"] = scrub(fn) if isinstance(fn, str) else ""
+    column = frame.get("column")  # a browser's frame: its scripts are one long line
+    if isinstance(column, int) and not isinstance(column, bool):
+        out["column"] = column
     return out
 
 
@@ -139,6 +150,18 @@ def redact(record: dict) -> dict:
                 frames = [f for f in (_clean_frame(v) for v in value[-40:]) if f]
                 if frames:
                     out[key] = frames
+            continue
+        if key == "at":
+            at = _clean_frame(value)
+            if at:
+                out[key] = at
+            continue
+        if key == "facts":
+            from backend import log_facts
+
+            facts = log_facts.clean(value)
+            if facts:
+                out[key] = facts
             continue
         if key == "caused_by":
             if isinstance(value, list):
@@ -197,6 +220,25 @@ def current_request_id() -> str | None:
     return _request_id.get()
 
 
+_job: contextvars.ContextVar[str | None] = contextvars.ContextVar("log_job", default=None)
+
+
+def job_ref(job_id: str | None) -> str | None:
+    """A background job's id in the logs: the same in the app and in the
+    compute service, and not enough to fetch the job with."""
+    return "j_" + hashlib.sha256(f"job:{job_id}".encode()).hexdigest()[:12] if job_id else None
+
+
+@contextlib.contextmanager
+def for_job(job_id: str | None):
+    """Every line written inside belongs to this background job."""
+    token = _job.set(job_ref(job_id))
+    try:
+        yield
+    finally:
+        _job.reset(token)
+
+
 # ---- Error ids and codes ------------------------------------------------------------------
 
 _ID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford: no I, L, O, U
@@ -221,6 +263,9 @@ def _frames(tb) -> list[dict]:
     return out
 
 
+_OWN_PACKAGE = re.compile(r".*/(reliafy_[a-z_]+/.+)$")
+
+
 def _short_path(path: str) -> str:
     """A source path without the machine's directories: ``backend/...``, or
     the package's path inside site-packages."""
@@ -230,6 +275,9 @@ def _short_path(path: str) -> str:
             return p.split(marker, 1)[1]
     if "/backend/" in p:
         return "backend/" + p.split("/backend/", 1)[1]
+    own = _OWN_PACKAGE.search(p)  # an extension run from its checkout
+    if own:
+        return own.group(1)
     return p.rsplit("/", 1)[-1]
 
 
@@ -249,21 +297,15 @@ def error_code(exc_type, frames: list[dict]) -> str:
 
 def exception_fields(exc_info) -> dict:
     """The fields a line carries for an exception: never its message unless
-    its class is known to be value-free."""
+    the exception says its text is ours and value-free."""
     exc_type, exc, tb = exc_info
     if exc_type is None:
         return {}
     frames = _frames(tb)
     fields: dict[str, Any] = {"error_type": _qualname(exc_type), "traceback": frames,
                               "error_code": error_code(exc_type, frames)}
-    if _qualname(exc_type) in SAFE_MESSAGE_ERRORS or getattr(exc, "log_safe_message", False):
-        text = ""
-        if exc is not None and exc.args and isinstance(exc.args[0], str):
-            text = exc.args[0]
-        elif exc is not None and hasattr(exc, "detail") and isinstance(getattr(exc, "detail"), str):
-            text = exc.detail
-        if text:
-            fields["error_message"] = text
+    if getattr(exc, "log_safe_message", False) and exc.args and isinstance(exc.args[0], str):
+        fields["error_message"] = exc.args[0]
     chain = []
     seen = exc
     while seen is not None and len(chain) < 5:
@@ -332,6 +374,14 @@ def performance_pack() -> bool | None:
 
 # ---- The formatter --------------------------------------------------------------------------------
 
+def own_text(record: logging.LogRecord) -> str:
+    """A record's message as written in our code, without what was put into it;
+    a fixed phrase for one a package logged."""
+    if not _short_path(record.pathname).startswith(("backend/", "reliafy_")):
+        return PACKAGE_MESSAGE
+    return record.msg if isinstance(record.msg, str) else type(record.msg).__name__
+
+
 class JsonFormatter(logging.Formatter):
     """One redacted JSON object per record."""
 
@@ -341,17 +391,27 @@ class JsonFormatter(logging.Formatter):
         except Exception:  # noqa: BLE001 - logging never fails
             line = {"ts": _ts(time.time()), "level": record.levelname, "logger": "logging",
                     "event": "log record could not be formatted"}
-        return json.dumps(redact(line), separators=(",", ":"), ensure_ascii=False)
+        line = redact(line)
+        if os.environ.get("K_SERVICE"):
+            line = {"severity": _SEVERITY.get(line.get("level", ""), "DEFAULT"), "message": as_text(line), **line}
+        return json.dumps(line, separators=(",", ":"), ensure_ascii=False)
 
     def _fields(self, record: logging.LogRecord) -> dict:
         # The message TEMPLATE, never the formatted message: arguments are data.
-        event = record.msg if isinstance(record.msg, str) else type(record.msg).__name__
+        # Our own calls only ever pass a literal (test_structured_log.py); a
+        # package may have built its text from data, so only its place is kept.
+        source = _short_path(record.pathname)
+        event = own_text(record)
+        ours = event != PACKAGE_MESSAGE
         line: dict[str, Any] = {
             "ts": _ts(record.created), "level": record.levelname, "logger": record.name,
             "event": event, **_versions(), "performance_pack": performance_pack(),
-            "request_id": _request_id.get(), "route": _route.get(), "user": _current_user(),
+            "request_id": _request_id.get(), "route": _route.get(), "user": _current_user(), "job": _job.get(),
         }
-        for key in ("method", "status", "duration_ms", "error_id", "where", "count"):
+        if not ours:
+            line["at"] = {"file": source, "line": record.lineno, "function": record.funcName}
+        for key in ("method", "status", "duration_ms", "error_id", "where", "count", "at", "job", "step", "result",
+                    "facts", "failed_request", "error_type", "traceback"):
             value = getattr(record, key, None)
             if value is not None:
                 line[key] = value
@@ -360,7 +420,32 @@ class JsonFormatter(logging.Formatter):
             line["route"] = route
         if record.exc_info and record.exc_info[0] is not None:
             line.update(exception_fields(record.exc_info))
+        elif "error_type" not in line:
+            # "…failed: %s" with the exception as an argument: its type and place.
+            args = record.args if isinstance(record.args, tuple) else ()
+            exc = getattr(record, "failure", None) or next((a for a in args if isinstance(a, BaseException)), None)
+            if exc is not None:
+                line.update(exception_fields((type(exc), exc, exc.__traceback__)))
         return line
+
+
+_SEVERITY = {"DEBUG": "DEBUG", "INFO": "INFO", "WARNING": "WARNING", "ERROR": "ERROR", "CRITICAL": "CRITICAL"}
+
+
+def _full_path(file: str) -> str:
+    """A frame's file as the readers of a live traceback know it."""
+    if file.startswith("backend/"):
+        return f"/app/{file}"
+    return f"/site-packages/{file}" if "/" in file else file
+
+
+def as_text(line: dict) -> str:
+    """A redacted line as text, its frames laid out as a Python traceback."""
+    text = str(line.get("event") or "")
+    if line.get("traceback") and line.get("error_type"):
+        frames = "".join(f'  File "{_full_path(f["file"])}", line {f["line"]}, in {f["function"]}\n' for f in line["traceback"])
+        text += f"\nTraceback (most recent call last):\n{frames}{line['error_type']}"
+    return text
 
 
 def _ts(created: float) -> str:
@@ -429,10 +514,26 @@ class RequestLogMiddleware:
 _configured = False
 
 
+def _log_warning(message, category, filename, lineno, file=None, line=None) -> None:
+    """A Python warning: its type and place (its text may quote data)."""
+    logging.getLogger("py.warnings").warning("Python warning", extra={
+        "error_type": _qualname(category), "at": {"file": _short_path(filename), "line": lineno, "function": ""}})
+
+
+def _log_crash(exc_type, exc, tb) -> None:
+    """The process is ending on an exception (the app couldn't start, say)."""
+    if issubclass(exc_type, KeyboardInterrupt):
+        sys.__excepthook__(exc_type, exc, tb)
+        return
+    logging.getLogger("reliafy.start").critical("Process stopped by an error", exc_info=(exc_type, exc, tb),
+                                                extra={"error_id": new_error_id()})
+
+
 def enabled() -> bool:
     from backend import config
 
-    fmt = (os.environ.get("LOG_FORMAT") or ("json" if config.SELF_HOSTED else "plain")).strip().lower()
+    safe = config.SELF_HOSTED or os.environ.get("K_SERVICE")  # other people's data: an install, or the live site
+    fmt = (os.environ.get("LOG_FORMAT") or ("json" if safe else "plain")).strip().lower()
     return fmt == "json"
 
 
@@ -492,6 +593,8 @@ def configure() -> bool:
     access.handlers = []
     access.propagate = False
     access.disabled = True
-    logging.captureWarnings(True)
+    warnings.showwarning = _log_warning
+    sys.excepthook = _log_crash
     _configured = True
+    logging.getLogger("reliafy.start").info("Process started")
     return True

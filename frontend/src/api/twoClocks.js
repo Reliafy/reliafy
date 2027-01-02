@@ -65,8 +65,8 @@ export function countMaintenanceStock(partId, body) {
 
 // The organisation's diagnostic bundle (local accounts, administrators): a zip
 // of redacted logs, versions and health checks. Nothing is sent anywhere.
-export function downloadDiagnostics() {
-  return downloadFile("/api/org/diagnostics", "reliafy-diagnostics.zip");
+export function downloadDiagnostics(days = 7) {
+  return downloadFile(`/api/org/diagnostics?days=${encodeURIComponent(days)}`, "reliafy-diagnostics.zip");
 }
 // Where a saved non-repairable model is used, by its id ({rbds, fleets, analyses, positions|null}).
 export function getModelUsedIn(id) {

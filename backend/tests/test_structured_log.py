@@ -70,7 +70,7 @@ def test_formatter_writes_the_template_never_the_arguments():
     assert re.match(r"^\d{4}-\d{2}-\d{2}T.*Z$", line["ts"])
 
 
-def test_exception_message_only_when_its_class_is_known_safe():
+def test_an_exception_message_is_never_written():
     try:
         raise ValueError("x contains 3.2 at Pump_A17_serial")
     except ValueError:
@@ -81,7 +81,7 @@ def test_exception_message_only_when_its_class_is_known_safe():
     assert line["error_type"] == "ValueError"
     assert re.match(r"^X[0-9A-F]{6}$", line["error_code"])
     assert "error_message" not in line
-    assert line["traceback"][-1]["function"] == "test_exception_message_only_when_its_class_is_known_safe"
+    assert line["traceback"][-1]["function"] == "test_an_exception_message_is_never_written"
     assert "Pump_A17" not in json.dumps(line)
 
 
@@ -101,13 +101,24 @@ def test_user_hash_is_opaque_and_stable():
     assert a == b and a.startswith("u_") and "abc" not in a
 
 
-def test_no_log_call_formats_its_own_message():
+def test_every_log_call_passes_its_message_as_written_in_the_code():
     """The formatter writes only templates, so a call that builds its message
-    first (an f-string or .format) would put data in the log."""
+    first (an f-string, .format, a variable) would put data in the log."""
+    import ast
+
     root = Path(__file__).resolve().parents[1]
-    pattern = re.compile(r"\blog(?:ger)?\.(?:debug|info|warning|error|exception|critical)\(\s*(?:f[\"']|[\"'][^\"']*[\"']\.format\()")
-    offenders = [str(p.relative_to(root)) for p in root.rglob("*.py")
-                 if "tests" not in p.parts and pattern.search(p.read_text(encoding="utf-8"))]
+    levels = {"debug", "info", "warning", "error", "exception", "critical", "log"}
+    offenders = []
+    for p in root.rglob("*.py"):
+        if "tests" in p.parts:
+            continue
+        for call in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+            if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr in levels
+                    and re.search(r"(?i)\blog(ger)?\b|getLogger|_log(ger)?\b", ast.unparse(call.func.value))):
+                continue
+            args = call.args[1:] if call.func.attr == "log" else call.args
+            if not (args and isinstance(args[0], ast.Constant) and isinstance(args[0].value, str)):
+                offenders.append(f"{p.relative_to(root)}:{call.lineno}")
     assert offenders == []
 
 
@@ -167,7 +178,7 @@ def test_a_fit_error_logs_its_traceback_and_id_but_none_of_the_data(monkeypatch,
     assert any(f["function"] == "fit_endpoint" and f["file"] == "backend/main.py" for f in err["traceback"])
 
     zipped = zipfile.ZipFile(io.BytesIO(diagnostics.build(days=1, db=mongomock.MongoClient()["e2e_log"])))
-    assert set(zipped.namelist()) == {"README.txt", "versions.json", "status.json", "settings.json",
+    assert set(zipped.namelist()) == {"README.txt", "summary.txt", "versions.json", "status.json", "settings.json",
                                       "health.json", "jobs.json", "logs/reliafy.log.jsonl"}
     bundle_logs = zipped.read("logs/reliafy.log.jsonl").decode()
     assert error_id in bundle_logs and "failing_fit" in bundle_logs

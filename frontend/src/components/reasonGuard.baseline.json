@@ -26,7 +26,6 @@
     "views/FaultTreeEditor.jsx": 1,
     "views/FaultTreeHome.jsx": 1,
     "views/FleetForecastPage.jsx": 1,
-    "views/OrganisationPage.jsx": 1,
     "views/RbdHome.jsx": 1,
     "views/RbdRunsDetail.jsx": 1
   },

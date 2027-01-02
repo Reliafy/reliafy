@@ -190,12 +190,13 @@ def _log_request(raw: bytes | None, response: dict, seconds: float, user: dict) 
     """One line per MCP request: its method(s), how it was answered and how
     long the request stayed open, slow ones (over 10 s) as a warning."""
     started = response["started"]
-    line = ("MCP request %s: status %s, %s, response %s, open %.2f s, client %s" % (
+    line = ("%s: status %s, %s, response %s, open %.2f s, client %s" % (
         _rpc_summary(raw), response["status"] or "-", response["type"] or "no type",
         ("started after %.2f s, %s" % (started, "complete" if response["finished"] else "NOT complete"))
         if started is not None else "not started",
         seconds, usage_service.client_of(user)))
-    logger.log(logging.WARNING if seconds > 10 else logging.INFO, line)
+    logger.log(logging.WARNING if seconds > 10 else logging.INFO, "MCP request %s", line,
+               extra={"duration_ms": round(seconds * 1000, 1)})
 
 
 def _protocol_methods(raw: bytes) -> list[str]:

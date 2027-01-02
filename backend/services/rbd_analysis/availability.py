@@ -6,6 +6,7 @@ from typing import Any, Optional
 
 import numpy as np
 
+from backend import log_facts
 from backend.services import model_units, rbd_repairable_expand
 
 from backend.services.rbd_analysis.common import AnalysisError, _f, _repyability_version
@@ -27,6 +28,7 @@ from backend.services.rbd_analysis.settled import LONG_RUN_COST, settled_availab
 from backend.optional import left_out
 
 
+@log_facts.logged("diagram", log_facts.graph_facts)
 def analyze_availability(
     graph: dict,
     resolve_model=None,

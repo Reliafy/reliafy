@@ -25,7 +25,7 @@ import traceback
 
 import httpx
 
-from backend import config
+from backend import config, structured_log
 
 logger = logging.getLogger(__name__)
 
@@ -132,7 +132,7 @@ def alert_error(where: str, exc: BaseException | None, detail: str = "") -> bool
     """Push an operator alert about a crash. Never raises, always throttled.
 
     Deliberately carries the fault, not the data: exception type, where it
-    happened, and the log message — enough to know something broke and go and
+    happened, and the log message's template — enough to know something broke and go and
     read the real traceback. The traceback itself, and anything the user
     uploaded, stays in Cloud Logging.
     """
@@ -148,7 +148,8 @@ def alert_error(where: str, exc: BaseException | None, detail: str = "") -> bool
         if tb:
             frame = tb[-1]
             line = f"\n{frame.filename.split('/')[-1]}:{frame.lineno} in {frame.name}()"
-    body = f"{kind}: {str(exc)[:160]}" if exc is not None else detail[:160]
+    # Never the exception's own text: it can quote someone's data.
+    body = kind if exc is not None else detail[:160]
     if detail and exc is not None:
         body = f"{detail[:100]}\n{body}"
     if last_before_quiet:
@@ -173,7 +174,9 @@ class PushErrorHandler(logging.Handler):
             exc = record.exc_info[1]
             if exc is None or _is_expected(exc):
                 return
-            alert_error(record.name.replace("backend.", ""), exc, record.getMessage())
+            alert_error(record.name.replace("backend.", ""), exc,
+                        # The message as written in the code, without what was put into it.
+                        structured_log.own_text(record))
         except Exception:  # noqa: BLE001 - alerting must never break logging
             pass
 

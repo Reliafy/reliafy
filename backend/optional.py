@@ -43,6 +43,8 @@ _traced: set[tuple[str, str]] = set()
 
 
 def _expected(exc: BaseException) -> bool:
+    if type(exc).__name__ == "_NoSimulation":  # rbd_analysis: the run gave nothing to read, on purpose
+        return True
     if isinstance(exc, (ValueError, ArithmeticError, NotImplementedError, RuntimeError)):
         return True
     # numpy.linalg.LinAlgError and scipy's errors without importing either here.

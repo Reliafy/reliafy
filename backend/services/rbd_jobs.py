@@ -41,7 +41,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from backend import config
+from backend import config, structured_log
 from backend.services import compute_core, compute_queue, free_sims
 from backend.services import rbds as rbds_service
 from backend.method_labels import generic_engine_fields
@@ -134,6 +134,8 @@ def create(db, *, uid: str, kind: str, request: dict, cache_key: str, rbd_id: Op
     # Run history (#112) and the runtime quote (#286): see rbd_runs.
     job.update(extra or {})
     db.rbd_jobs.insert_one(job)
+    # Ties the request that asked for the job to the job's own log lines.
+    logger.info("Job %s queued", job["_id"], extra={"job": structured_log.job_ref(job["_id"])})
     return job
 
 

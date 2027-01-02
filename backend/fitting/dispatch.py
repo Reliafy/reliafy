@@ -11,6 +11,7 @@ import pandas as pd
 from surpyval.univariate.information_criteria import ic_sample_size
 
 from backend import correlated_lives, exact_exponential, fit_state, gof_test, levels, life_bounds, param_intervals
+from backend import log_facts
 from backend import two_clocks
 from backend.units import canonical_unit, unit_in_text
 from backend import regression_diagnostics
@@ -53,6 +54,7 @@ from backend.optional import left_out as part_left_out
 
 
 @hides_solver_names
+@log_facts.logged("fit", log_facts.fit_facts)
 def fit(
     distribution: str,
     df: pd.DataFrame,

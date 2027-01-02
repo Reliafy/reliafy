@@ -18,7 +18,9 @@ import { statusOf, ROLE_HELP, credentialText } from "../organisation.js";
 import "./OrganisationPage.css";
 import Callout from "../components/ui/Callout.jsx";
 
-import Card from "../components/ui/Card.jsx";
+import Button from "../components/ui/Button.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
+import { Cluster } from "../components/ui/Layout.jsx";
 import ApprovalSettings from "../components/approvals/ApprovalSettings.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 const HOW = [
@@ -91,14 +93,6 @@ export default function OrganisationPage() {
     }
   };
 
-  const [dlBusy, setDlBusy] = useState(false);
-  const diagnostics = (
-    <button type="button" className="secondary" disabled={dlBusy}
-            onClick={() => { setDlBusy(true); setRowError(null); downloadDiagnostics().catch((e) => setRowError(e.message)).finally(() => setDlBusy(false)); }}
-            title="A zip of redacted logs, versions and health checks to send for support. Its README lists what's inside; nothing is sent.">
-      {dlBusy ? "Preparing…" : "Download diagnostics"}
-    </button>
-  );
   const addButton = (
     <button type="button" onClick={() => setPane({ kind: "add" })} disabled={!!data?.limit}>
       Add a person
@@ -110,7 +104,6 @@ export default function OrganisationPage() {
       <PageHeader
         title="Organisation"
         meta={`Who can sign in to ${org}. Everyone works in the shared ${org} workspace.`}
-        actions={diagnostics}
         primary={addButton}
       />
       {data?.limit && <Card className="org-limit" role="status">{data.limit}</Card>}
@@ -184,9 +177,48 @@ export default function OrganisationPage() {
           </div>
           <p className="org-roles-help text-muted sm">{ROLE_HELP}</p>
           {orgTeam && <ApprovalSettings workspace={orgTeam.id} />}
+          <DownloadLogs />
         </>
       )}
     </div>
+  );
+}
+
+const LOG_DAYS = [
+  { value: 1, label: "Last day" },
+  { value: 7, label: "Last 7 days" },
+  { value: 30, label: "Last 30 days" },
+  { value: 90, label: "Last 90 days" },
+];
+
+// The install's logs as one file, for an administrator to read and pass on.
+function DownloadLogs() {
+  const [days, setDays] = useState(7);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const onDownload = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await downloadDiagnostics(days);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card as="section" aria-labelledby="org-logs">
+      <CardHeader id="org-logs" title="Logs"
+        subtitle="One file to send to support when something goes wrong: the errors, versions and health checks. It holds none of your data and no one's name or email address, and nothing is sent for you. Its README lists what's inside." />
+      <Cluster>
+        <Select aria-label="Period" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+          {LOG_DAYS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+        </Select>
+        <Button variant="secondary" onClick={onDownload} disabled={busy}>{busy ? "Preparing…" : "Download logs"}</Button>
+      </Cluster>
+      {error && <Callout tone="danger">{error}</Callout>}
+    </Card>
   );
 }
 
